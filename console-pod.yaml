@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: console-pod
+  namespace: postgres-databases
+spec:
+  initContainers:
+  - name: installer
+    image: ubuntu:22.04
+    command: ["/bin/bash", "-c", "apt update && apt install -y postgresql-client vim"]
+    volumeMounts:
+    - name: tools
+      mountPath: /tools
+  containers:
+  - name: console
+    image: ubuntu:22.04
+    command: ["/bin/bash", "-c", "while true; do sleep 30; done;"]
+    volumeMounts:
+    - name: tools
+      mountPath: /usr/local/bin
+  volumes:
+  - name: tools
+    emptyDir: {}
+  restartPolicy: Always
