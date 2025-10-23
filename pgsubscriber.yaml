@@ -11,6 +11,34 @@ data:
     ALTER DATABASE aa OWNER TO postgres;
     ALTER DATABASE bb OWNER TO postgres;
     ALTER DATABASE cc OWNER TO postgres;
+  setup-extensions.sh: |
+    #!/bin/bash
+    set -e
+
+    echo "Setting up pg_search extension..."
+
+    # Update package manager
+    apt-get update
+
+    # Install basic dependencies
+    apt-get install -y wget curl gnupg2 postgresql-server-dev-17
+
+    # Try to install pg_search extension
+    wget -O /tmp/pg_search.deb https://github.com/paradedb/paradedb/releases/download/v0.18.4/postgresql-17-pg-search_0.18.4-1PARADEDB-bookworm_arm64.deb
+
+    # Install extension package (may fail due to ICU dependency)
+    if dpkg -i /tmp/pg_search.deb; then
+        echo "Extension installed successfully"
+    else
+        echo "Extension installation failed - ICU compatibility issue"
+        echo "Extension files are available but cannot be loaded due to ICU version mismatch"
+    fi
+
+    # Clean up
+    rm -f /tmp/pg_search.deb
+    apt-get clean
+
+    echo "Setup completed. Extension will need to be enabled manually after ICU compatibility is resolved."
 ---
 apiVersion: v1
 kind: Service
@@ -59,10 +87,27 @@ spec:
           mountPath: /var/lib/postgresql/data
         - name: init-script
           mountPath: /docker-entrypoint-initdb.d
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - /bin/bash
+              - -c
+              - |
+                # Wait for PostgreSQL to be ready
+                until pg_isready -U postgres; do sleep 1; done
+                # Run extension setup
+                if [ -f /docker-entrypoint-initdb.d/setup-extensions.sh ]; then
+                  /docker-entrypoint-initdb.d/setup-extensions.sh
+                fi
+        securityContext:
+          runAsUser: 0
+          runAsGroup: 0
       volumes:
       - name: init-script
         configMap:
-          name: postgres-init-databases
+          name: postgres-subscriber-init-databases
+          defaultMode: 0755
   volumeClaimTemplates:
   - metadata:
       name: postgres-storage

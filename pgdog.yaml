@@ -61,7 +61,7 @@ spec:
     spec:
       containers:
       - name: pgdog
-        image: ghcr.io/pgdogdev/pgdog:main
+        image: ghcr.io/pgdogdev/pgdog:a5dc504
         ports:
         - containerPort: 5432
         env:
